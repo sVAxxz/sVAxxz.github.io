@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>НЕ ВХОДИ</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 100%; height: 100%;
+    background: #000;
+    color: #c00;
+    font-family: "Courier New", monospace;
+    overflow: hidden;
+    cursor: none;
+  }
+  /* ----- Кастомный курсор ----- */
+  #cursor {
+    position: fixed;
+    width: 24px; height: 24px;
+    border: 1px solid #500;
+    border-radius: 50%;
+    pointer-events: none;
+    transform: translate(-50%, -50%);
+    z-index: 9999;
+    transition: background .1s, border-color .1s;
+    mix-blend-mode: difference;
+  }
+
+  /* ----- Шум / зерно ----- */
+  #noise {
+    position: fixed; inset: 0;
+    pointer-events: none;
+    opacity: .08;
+    z-index: 50;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+  }
+  #vignette {
+    position: fixed; inset: 0;
+    pointer-events: none;
+    z-index: 40;
+    background: radial-gradient(ellipse at center, transparent 30%, rgba(0,0,0,0.95) 100%);
+  }
+
+  /* ----- Экраны ----- */
+  .screen {
+    position: fixed; inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    z-index: 10;
+    transition: opacity .8s;
+  }
+  .hidden { opacity: 0; pointer-events: none; }
+
+  /* ----- Стартовый экран (предупреждение) ----- */
+  #warn h1 {
+    font-size: clamp(28px, 6vw, 64px);
+    letter-spacing: 4px;
+    color: #8b0000;
+    text-shadow: 0 0 20px #300;
+    margin-bottom: 30px;
+    animation: flicker 4s infinite;
+  }
+  #warn p {
+    color: #6a6a6a;
+    max-width: 520px;
+    line-height: 1.8;
+    font-size: 14px;
+    margin-bottom: 40px;
+    padding: 0 20px;
+  }
+  #warn .btn {
+    cursor: pointer;
+    padding: 14px 40px;
+    border: 1px solid #5a0000;
+    background: #0a0000;
+    color: #b33;
+    letter-spacing: 3px;
+    font-family: inherit;
+    transition: all .2s;
+  }
+  #warn .btn:hover {
+    background: #200000;
+    color: #f44;
+    box-shadow: 0 0 30px #500;
+  }
+  .small { color:#444; font-size:11px; margin-top:18px; }
+
+  /* ----- Основная сцена ----- */
+  #scene .creepy {
+    color: #555;
+    font-size: clamp(16px, 3vw, 28px);
+    letter-spacing: 2px;
+    max-width: 700px;
+    line-height: 2;
+    padding: 0 24px;
+  }
+  #scene .creepy .em {
+    color: #911;
+    text-shadow: 0 0 8px #400;
+  }
+  #doorway {
+    margin-top: 50px;
+    cursor: pointer;
+    position: relative;
+    width: 140px; height: 220px;
+    background: linear-gradient(#1a1208, #000);
+    border: 2px solid #2a2010;
+    border-radius: 70px 70px 0 0;
+    box-shadow: inset 0 0 40px #000, 0 0 40px rgba(0,0,0,.8);
+    transition: box-shadow .6s;
+  }
+  #doorway:hover {
+    box-shadow: inset 0 0 60px #200, 0 0 60px #300;
+  }
+  #doorway::after {
+    content: "ВОЙТИ";
+    position: absolute;
+    bottom: 20px; left: 50%;
+    transform: translateX(-50%);
+    color: #3a2a10;
+    letter-spacing: 4px;
+    font-size: 12px;
+  }
+  #knockHint { margin-top:24px; color:#333; font-size:12px; letter-spacing:2px; }
+
+  /* ----- Скример ----- */
+  #screamer {
+    background: #000;
+    z-index: 200;
+    opacity: 0;
+  }
+  #scareFace {
+    width: 100vmin; height: 100vmin;
+    max-width: 90vw; max-height: 90vh;
+  }
+  body.flashing {
+    animation: bodyFlash .08s steps(2) infinite;
+  }
+  @keyframes bodyFlash {
+    0% { background:#000; }
+    100% { background:#fff; }
+  }
+  #screamer.shake {
+    animation: shakeNow .05s infinite;
+  }
+  @keyframes shakeNow {
+    0% { transform: translate(0,0); }
+    25% { transform: translate(-20px, 15px) rotate(-1deg); }
+    50% { transform: translate(18px, -12px) rotate(1deg); }
+    75% { transform: translate(-12px, -18px) rotate(-1deg); }
+    100% { transform: translate(14px, 16px) rotate(1deg); }
+  }
+
+  /* ----- Концовка ----- */
+  #end h2 {
+    color:#700;
+    font-size: clamp(24px,5vw,48px);
+    letter-spacing:6px;
+    text-shadow: 0 0 30px #300;
+    margin-bottom:20px;
+  }
+  #end p { color:#444; letter-spacing:3px; font-size:13px; }
+
+  /* ----- Мигание ----- */
+  @keyframes flicker {
+    0%,19%,21%,23%,80%,100% { opacity:1; }
+    20%,22% { opacity:.3; }
+    82% { opacity:.5; }
+  }
+
+  .glitch {
+    position: relative;
+    color:#8b0000;
+  }
+  .glitch::before, .glitch::after {
+    content: attr(data-text);
+    position:absolute; left:0; top:0; width:100%;
+    overflow:hidden;
+  }
+  .glitch::before { color:#06f; animation: gl1 2s infinite; clip-path: inset(0 0 60% 0); }
+  .glitch::after  { color:#f06; animation: gl2 3s infinite; clip-path: inset(60% 0 0 0); }
+  @keyframes gl1 { 0%,100%{transform:translate(0)} 20%{transform:translate(-3px,1px)} 40%{transform:translate(3px,-1px)} }
+  @keyframes gl2 { 0%,100%{transform:translate(0)} 25%{transform:translate(2px,-1px)} 50%{transform:translate(-2px,1px)} }
+</style>
+</head>
+<body>
+  <div id="cursor"></div>
+  <div id="noise"></div>
+  <div id="vignette"></div>
+
+  <!-- Предупреждение -->
+  <div id="warn" class="screen">
+    <h1 class="glitch" data-text="⚠ НЕ ВХОДИ ⚠">⚠ НЕ ВХОДИ ⚠</h1>
+    <p>
+      В этом месте есть ГРОМКИЙ ЗВУК и ВСПЫШКИ СВЕТА.<br><br>
+      Используй наушники на свой страх и риск.<br>
+      Не рекомендуется людям с epilepsией и слабым сердцем.<br><br>
+      <span style="color:#5a0000">Ты был предупреждён.</span>
+    </p>
+    <button class="btn" id="enterBtn">Я НЕ БОЮСЬ</button>
+    <div class="small">© Дом, в котором никто не выходит</div>
+  </div>
+
+  <!-- Сцена -->
+  <div id="scene" class="screen hidden">
+    <div class="creepy" id="story"></div>
+    <div id="doorway"></div>
+    <div id="knockHint">стукни трижды...</div>
+  </div>
+
+  <!-- Скример -->
+  <div id="screamer" class="screen hidden">
+    <svg id="scareFace" viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <radialGradient id="skin" cx="50%" cy="45%" r="60%">
+          <stop offset="0%" stop-color="#3a0d0d"/>
+          <stop offset="70%" stop-color="#1a0000"/>
+          <stop offset="100%" stop-color="#000"/>
+        </radialGradient>
+      </defs>
+      <circle cx="200" cy="200" r="180" fill="url(#skin)"/>
+      <!-- глаза -->
+      <ellipse cx="135" cy="160" rx="34" ry="40" fill="#000"/>
+      <ellipse cx="265" cy="160" rx="34" ry="40" fill="#000"/>
+      <circle cx="135" cy="160" r="9" fill="#f33">
+        <animate attributeName="r" values="6;12;6" dur="0.2s" repeatCount="indefinite"/>
+      </circle>
+      <circle cx="265" cy="160" r="9" fill="#f33">
+        <animate attributeName="r" values="6;12;6" dur="0.2s" repeatCount="indefinite"/>
+      </circle>
+      <!-- нос -->
+      <path d="M195 170 L185 230 L210 230 Z" fill="#0a0000"/>
+      <!-- рот -->
+      <ellipse cx="200" cy="295" rx="90" ry="55" fill="#000"/>
+      <path d="M120 295 Q200 360 280 295" stroke="#fff" stroke-width="2" fill="none"/>
+      <!-- зубы -->
+      <g fill="#d8d0b0">
+        <polygon points="130,255 140,255 135,285"/>
+        <polygon points="150,255 160,255 155,290"/>
+        <polygon points="170,255 180,255 175,295"/>
+        <polygon points="220,255 230,255 225,295"/>
+        <polygon points="240,255 250,255 245,290"/>
+        <polygon points="260,255 270,255 265,285"/>
+        <polygon points="135,335 145,335 140,310"/>
+        <polygon points="160,335 170,335 165,305"/>
+        <polygon points="185,335 195,335 190,300"/>
+        <polygon points="205,335 215,335 210,300"/>
+        <polygon points="230,335 240,335 235,305"/>
+        <polygon points="255,335 265,335 260,310"/>
+      </g>
+      <!-- трещины -->
+      <path d="M200 20 L195 90 L210 130 L200 200" stroke="#500" stroke-width="1" fill="none" opacity="0.5"/>
+      <path d="M80 200 L140 180 L160 210" stroke="#500" stroke-width="1" fill="none" opacity="0.5"/>
+      <path d="M320 200 L260 180 L240 210" stroke="#500" stroke-width="1" fill="none" opacity="0.5"/>
+    </svg>
+  </div>
+
+  <!-- Конец -->
+  <div id="end" class="screen hidden">
+    <h2 class="glitch" data-text="ТЫ ВНУТРИ">ТЫ ВНУТРИ</h2>
+    <p>выхода нет</p>
+  </div>
+
+<script>
+  // ============ Кастомный курсор ============
+  const cursor = document.getElementById('cursor');
+  document.addEventListener('mousemove', e => {
+    cursor.style.left = e.clientX + 'px';
+    cursor.style.top  = e.clientY + 'px';
+  });
+  document.addEventListener('mousedown', () => cursor.style.background = '#600');
+  document.addEventListener('mouseup',   () => cursor.style.background = 'transparent');
+
+  // ============ Web Audio: генератор звука ============
+  let audioCtx = null;
+  function initAudio() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+
+  // Низкий гул (фоновая атмосфера)
+  function startDrone() {
+    initAudio();
+    const o1 = audioCtx.createOscillator();
+    const o2 = audioCtx.createOscillator();
+    const g  = audioCtx.createGain();
+    o1.type = 'sine';     o1.frequency.value = 55;
+    o2.type = 'triangle'; o2.frequency.value = 58; // биения
+    g.gain.value = 0.06;
+    o1.connect(g); o2.connect(g); g.connect(audioCtx.destination);
+    o1.start(); o2.start();
+    // медленные пульсации громкости
+    const lfo = audioCtx.createOscillator();
+    const lfoGain = audioCtx.createGain();
+    lfo.frequency.value = 0.2; lfoGain.gain.value = 0.03;
+    lfo.connect(lfoGain); lfoGain.connect(g.gain);
+    lfo.start();
+  }
+
+  // Стук в дверь
+  function knock() {
+    initAudio();
+    const now = audioCtx.currentTime;
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(80, now);
+    o.frequency.exponentialRampToValueAtTime(30, now + 0.15);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(0.6, now + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.3);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(now); o.stop(now + 0.35);
+  }
+
+  // Шёпот (отфильтрованный шум)
+  function whisper() {
+    initAudio();
+    const dur = 1.2;
+    const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * dur, audioCtx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) {
+      data[i] = (Math.random() * 2 - 1) * 0.3;
+    }
+    const src = audioCtx.createBufferSource(); src.buffer = buf;
+    const bp = audioCtx.createBiquadFilter();
+    bp.type = 'bandpass'; bp.frequency.value = 1000; bp.Q.value = 5;
+    const g = audioCtx.createGain();
+    g.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+    g.gain.linearRampToValueAtTime(0.15, audioCtx.currentTime + 0.3);
+    g.gain.linearRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+    src.connect(bp); bp.connect(g); g.connect(audioCtx.destination);
+    src.start();
+  }
+
+  // СКРИМ: грязный звуковой взрыв
+  function scream() {
+    initAudio();
+    const now = audioCtx.currentTime;
+    const dur = 1.8;
+
+    // 1) Белый шум, резко открывающийся
+    const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * dur, audioCtx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    const noise = audioCtx.createBufferSource(); noise.buffer = buf;
+    const nf = audioCtx.createBiquadFilter();
+    nf.type = 'highpass'; nf.frequency.value = 600;
+    const ng = audioCtx.createGain();
+    ng.gain.setValueAtTime(0.0001, now);
+    ng.gain.exponentialRampToValueAtTime(0.9, now + 0.02);
+    ng.gain.setValueAtTime(0.9, now + dur - 0.4);
+    ng.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    noise.connect(nf); nf.connect(ng); ng.connect(audioCtx.destination);
+    noise.start(now); noise.stop(now + dur);
+
+    // 2) Несколько расстроенных осцилляторов (визг)
+    const freqs = [320, 327, 487, 970, 1450];
+    freqs.forEach((f, i) => {
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = i % 2 ? 'sawtooth' : 'square';
+      o.frequency.setValueAtTime(f, now);
+      o.frequency.linearRampToValueAtTime(f * 1.5, now + dur);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.exponentialRampToValueAtTime(0.25, now + 0.02);
+      g.gain.setValueAtTime(0.25, now + dur - 0.4);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(now); o.stop(now + dur);
+    });
+
+    // 3) Саб-удар
+    const sub = audioCtx.createOscillator();
+    const sg = audioCtx.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(120, now);
+    sub.frequency.exponentialRampToValueAtTime(20, now + 0.8);
+    sg.gain.setValueAtTime(0.0001, now);
+    sg.gain.exponentialRampToValueAtTime(0.8, now + 0.02);
+    sg.gain.exponentialRampToValueAtTime(0.0001, now + 1.0);
+    sub.connect(sg); sg.connect(audioCtx.destination);
+    sub.start(now); sub.stop(now + 1.0);
+  }
+
+  // ============ Логика сцен ============
+  const warn   = document.getElementById('warn');
+  const scene  = document.getElementById('scene');
+  const screamer = document.getElementById('screamer');
+  const end    = document.getElementById('end');
+  const story  = document.getElementById('story');
+  const door   = document.getElementById('doorway');
+  const hint   = document.getElementById('knockHint');
+
+  const storyLines = [
+    "Было уже <span class='em'>3 часа ночи</span>, когда ты понял,",
+    "что дом, в который ты вошёл —",
+    "<span class='em'>не пустой.</span>",
+    "",
+    "Где-то наверху скрипнула дверь.",
+    "Ты слышал <span class='em'>дыхание</span>, но не своё."
+  ];
+
+  document.getElementById('enterBtn').addEventListener('click', () => {
+    initAudio();
+    startDrone();
+    warn.classList.add('hidden');
+    setTimeout(() => {
+      scene.classList.remove('hidden');
+      typeStory(0);
+    }, 800);
+  });
+
+  function typeStory(i) {
+    if (i >= storyLines.length) {
+      // иногда случайный шёпот
+      setTimeout(whisper, 1500 + Math.random()*2500);
+      return;
+    }
+    story.innerHTML = storyLines.slice(0, i+1).join('<br>');
+    if (storyLines[i] === "") {
+      setTimeout(() => typeStory(i+1), 400);
+    } else {
+      setTimeout(() => typeStory(i+1), 1300);
+    }
+  }
+
+  // ============ Стук в дверь / скример ============
+  let knockCount = 0;
+  let triggered = false;
+  door.addEventListener('click', () => {
+    if (triggered) return;
+    knockCount++;
+    knock();
+    door.style.transform = `translateX(${(Math.random()-0.5)*8}px)`;
+    setTimeout(() => door.style.transform = '', 120);
+
+    if (knockCount === 1) hint.textContent = 'ещё...';
+    if (knockCount === 2) { hint.textContent = 'в последний раз...'; whisper(); }
+
+    if (knockCount >= 3) triggerScreamer();
+  });
+
+  // ============ Сам скример ============
+  function triggerScreamer() {
+    triggered = true;
+    scream();
+    scene.classList.add('hidden');
+    screamer.classList.remove('hidden');
+    screamer.style.opacity = 1;
+    document.body.classList.add('flashing');
+    screamer.classList.add('shake');
+    // наращиваем масштаб лица
+    const face = document.getElementById('scareFace');
+    let s = 1;
+    const grow = setInterval(() => {
+      s += 0.15;
+      face.style.transform = `scale(${s})`;
+      if (s > 3) clearInterval(grow);
+    }, 50);
+
+    setTimeout(() => {
+      clearInterval(grow);
+      document.body.classList.remove('flashing');
+      screamer.classList.remove('shake');
+      screamer.style.opacity = 0;
+      setTimeout(() => screamer.classList.add('hidden'), 800);
+      end.classList.remove('hidden');
+    }, 1800);
+  }
+
+  // ============ Полтергейст: иногда моргает весь экран ============
+  setInterval(() => {
+    if (!triggered && !scene.classList.contains('hidden') && Math.random() < 0.15) {
+      const f = document.createElement('div');
+      f.style.cssText = 'position:fixed;inset:0;background:#000;z-index:60;pointer-events:none;';
+      document.body.appendChild(f);
+      setTimeout(() => f.remove(), 60 + Math.random()*80);
+    }
+  }, 2500);
+
+  // ============ Случайные шёпоты в комнате ============
+  setInterval(() => {
+    if (!triggered && !scene.classList.contains('hidden') && Math.random() < 0.3) {
+      whisper();
+    }
+  }, 6000);
+</script>
+</body>
+</html>
